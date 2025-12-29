@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>To Help People - AI Code Generator</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; padding: 15px; }
+        .box { max-width: 600px; margin: auto; background: #1e293b; padding: 20px; border-radius: 15px; border: 1px solid #334155; box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+        h2 { text-align: center; color: #38bdf8; margin: 0; }
+        p.tagline { text-align: center; color: #94a3b8; font-size: 13px; margin-bottom: 20px; }
+        label { display: block; margin-bottom: 5px; font-size: 14px; color: #94a3b8; }
+        select, textarea { width: 100%; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 8px; padding: 12px; box-sizing: border-box; margin-bottom: 15px; font-size: 15px; outline: none; }
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .lang-btn { padding: 12px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; color: white; transition: 0.2s; }
+        .btn-java { background: #e11d48; } .btn-cpp { background: #2563eb; }
+        .btn-py { background: #ca8a04; } .btn-js { background: #059669; }
+        .reset-btn { width: 100%; margin-top: 10px; padding: 10px; background: #475569; color: white; border: none; border-radius: 8px; cursor: pointer; }
+        #output-area { margin-top: 20px; display: none; }
+        .code-header { display: flex; justify-content: space-between; align-items: center; background: #334155; padding: 8px 15px; border-radius: 8px 8px 0 0; }
+        pre { background: #000; padding: 15px; border-radius: 0 0 8px 8px; overflow-x: auto; margin: 0; color: #7dd3fc; border: 1px solid #334155; border-top: none; white-space: pre-wrap; font-size: 14px; }
+        .copy-btn { background: #38bdf8; color: #000; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: bold; }
+        .loader { text-align: center; color: #fbbf24; display: none; margin-top: 15px; font-weight: bold; }
+        #explanation-area { margin-top: 15px; padding: 15px; background: #162031; border-left: 4px solid #38bdf8; color: #cbd5e1; font-size: 14px; line-height: 1.6; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>🤝 To Help People</h2>
+    <p class="tagline">Empowering people through code</p>
+    
+    <label>1. Select AI Engine:</label>
+    <select id="aiEngine">
+        <option value="groq">Groq (Fastest)</option>
+        <option value="google">Google Gemini</option>
+        <option value="cohere">Cohere</option>
+        <option value="hf">Hugging Face</option>
+    </select>
+
+    <label>2. Describe your program:</label>
+    <textarea id="prompt" placeholder="e.g. Find prime numbers from 1 to 100..."></textarea>
+    
+    <div class="btn-grid">
+        <button class="lang-btn btn-java" onclick="generateCode('Java')">Java</button>
+        <button class="lang-btn btn-cpp" onclick="generateCode('C++')">C++</button>
+        <button class="lang-btn btn-py" onclick="generateCode('Python')">Python</button>
+        <button class="lang-btn btn-js" onclick="generateCode('JavaScript')">JavaScript</button>
+    </div>
+    
+    <button class="reset-btn" onclick="resetForm()">Clear All</button>
+
+    <div id="loader" class="loader">AI is processing... 🚀</div>
+
+    <div id="output-area">
+        <div class="code-header">
+            <span id="lang-title">Code</span>
+            <button class="copy-btn" onclick="copyCode()">Copy Code</button>
+        </div>
+        <pre id="code-display"></pre>
+        <div id="explanation-area">
+            <strong>English Logic:</strong><br>
+            <span id="logic-text"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    const KEYS = {
+        GROQ: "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",
+        HF: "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",
+        COHERE: "kLkApX9cQdXdO6cOSGSA8ncvey1RRhSAoT8hWRRd",
+        GOOGLE: "AIzaSyCXiASyS6wSMxahevOQVI8cj_9vUcdG3uo"
+    };
+
+    async function generateCode(lang) {
+        const promptInput = document.getElementById("prompt").value;
+        const engine = document.getElementById("aiEngine").value;
+        const loader = document.getElementById("loader");
+        const outputArea = document.getElementById("output-area");
+        const codeDisplay = document.getElementById("code-display");
+        const logicText = document.getElementById("logic-text");
+
+        if (!promptInput) return alert("Please type something first!");
+
+        loader.style.display = "block";
+        outputArea.style.display = "none";
+
+        const systemPrompt = `Task: ${promptInput}. Language: ${lang}. Provide ONLY code in triple backticks and a 2-line English explanation after the word 'LOGIC:'.`;
+
+        try {
+            let fullResponse = "";
+            if (engine === "groq") {
+                const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${KEYS.GROQ}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ model: "llama3-8b-8192", messages: [{role: "user", content: systemPrompt}] })
+                });
+                const data = await res.json();
+                fullResponse = data.choices[0].message.content;
+            } else if (engine === "google") {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${KEYS.GOOGLE}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: systemPrompt }] }] })
+                });
+                const data = await res.json();
+                fullResponse = data.candidates[0].content.parts[0].text;
+            } else if (engine === "cohere") {
+                const res = await fetch("https://api.cohere.ai/v1/chat", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${KEYS.COHERE}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: systemPrompt })
+                });
+                const data = await res.json();
+                fullResponse = data.text;
+            } else if (engine === "hf") {
+                const res = await fetch("https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${KEYS.HF}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ inputs: systemPrompt })
+                });
+                const data = await res.json();
+                fullResponse = data[0].generated_text || data[0].summary_text;
+            }
+
+            const codeMatch = fullResponse.match(/```(?:[a-z]*)\n([\s\S]*?)```/);
+            const code = codeMatch ? codeMatch[1].trim() : fullResponse.split("LOGIC:")[0].trim();
+            const logic = fullResponse.split("LOGIC:")[1] || "Logic implementation provided in the code block above.";
+
+            loader.style.display = "none";
+            outputArea.style.display = "block";
+            document.getElementById("lang-title").innerText = lang + " Code";
+            codeDisplay.innerText = code;
+            logicText.innerText = logic.trim();
+
+        } catch (err) {
+            loader.style.display = "none";
+            alert("Error: Check keys or internet!");
+        }
+    }
+
+    function copyCode() {
+        const codeText = document.getElementById("code-display").innerText;
+        navigator.clipboard.writeText(codeText).then(() => {
+            alert("Copied! ✅");
+        });
+    }
+
+    function resetForm() {
+        document.getElementById("prompt").value = "";
+        document.getElementById("output-area").style.display = "none";
+    }
+</script>
+</body>
+  </html>
